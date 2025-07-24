@@ -1,0 +1,68 @@
+name: Cleanup Services
+
+on:
+  workflow_dispatch:
+    inputs:
+      service:
+        description: 'Service to uninstall (all, tailscale-operator, prometheus, loki, grafana)'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - tailscale-operator
+          - prometheus
+          - loki
+          - grafana
+      confirm:
+        description: 'Type "CONFIRM" to proceed with uninstallation'
+        required: true
+        type: string
+
+env:
+  KUBECONFIG_DATA: ${{ secrets.KUBECONFIG_DATA }}
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    if: github.event.inputs.confirm == 'CONFIRM'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@v3
+        with:
+          version: 'v1.28.0'
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v3
+        with:
+          version: '3.12.0'
+
+      - name: Configure kubectl
+        run: |
+          if [ -z "$KUBECONFIG_DATA" ]; then
+            echo "KUBECONFIG_DATA secret is not set"
+            exit 1
+          fi
+          mkdir -p ~/.kube
+          echo "$KUBECONFIG_DATA" | base64 -d > ~/.kube/config
+          chmod 600 ~/.kube/config
+
+      - name: Verify cluster connection
+        run: |
+          kubectl cluster-info
+          kubectl get nodes
+
+      - name: Uninstall services
+        run: |
+          echo "Uninstalling ${{ github.event.inputs.service }}..."
+          ./scripts/uninstall-service.sh ${{ github.event.inputs.service }}
+
+      - name: Check cleanup status
+        run: |
+          echo "Checking remaining resources..."
+          kubectl get pods -n monitoring || true
+          kubectl get pods -n logging || true
+          kubectl get pods -n tailscale || true

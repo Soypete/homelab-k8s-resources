@@ -1,0 +1,28 @@
+apiServer:
+  image:
+    repository: tailscale/tailscale-operator
+    tag: v1.76.1
+  
+operatorConfig:
+  hostname: homelab-k8s-operator
+  
+oauth:
+  clientId: ""  # Set via environment variable or secret
+  clientSecret: ""  # Set via environment variable or secret
+
+proxyConfig:
+  image:
+    repository: tailscale/tailscale
+    tag: v1.76.1
+
+resources:
+  limits:
+    cpu: 500m
+    memory: 512Mi
+  requests:
+    cpu: 100m
+    memory: 128Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

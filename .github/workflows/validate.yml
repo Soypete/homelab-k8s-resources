@@ -1,0 +1,71 @@
+name: Validate Configuration
+
+on:
+  pull_request:
+    branches: [ main ]
+  push:
+    branches: [ main ]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v3
+        with:
+          version: '3.12.0'
+
+      - name: Validate Helm charts
+        run: |
+          echo "Validating Helm values files..."
+          
+          # Add repositories needed for validation
+          helm repo add tailscale https://pkgs.tailscale.com/helmcharts
+          helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+          helm repo add grafana https://grafana.github.io/helm-charts
+          helm repo update
+          
+          # Validate each chart
+          echo "Validating Tailscale Operator values..."
+          helm template tailscale-operator tailscale/tailscale-operator \
+            --values charts/tailscale-operator/values.yaml \
+            --set oauth.clientId="test" \
+            --set oauth.clientSecret="test" > /dev/null
+          
+          echo "Validating Prometheus values..."
+          helm template prometheus prometheus-community/kube-prometheus-stack \
+            --values charts/prometheus/values.yaml > /dev/null
+          
+          echo "Validating Loki values..."
+          helm template loki grafana/loki \
+            --values charts/loki/values.yaml > /dev/null
+          
+          echo "Validating Grafana values..."
+          helm template grafana grafana/grafana \
+            --values charts/grafana/values.yaml \
+            --set adminPassword="test" > /dev/null
+          
+          echo "All Helm charts validated successfully!"
+
+      - name: Check script syntax
+        run: |
+          echo "Checking shell script syntax..."
+          bash -n scripts/deploy-all.sh
+          bash -n scripts/deploy-service.sh
+          bash -n scripts/uninstall-service.sh
+          echo "All scripts have valid syntax!"
+
+      - name: Lint YAML files
+        uses: ibiqlik/action-yamllint@v3
+        with:
+          file_or_dir: charts/
+          config_data: |
+            extends: default
+            rules:
+              line-length:
+                max: 120
+              comments:
+                min-spaces-from-content: 1
